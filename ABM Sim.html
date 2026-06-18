@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MNQ Strategy Simulator</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+/* ── Reset & base ─────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #0d0f12;
+  --surface:  #151820;
+  --surface2: #1c2030;
+  --border:   rgba(255,255,255,0.08);
+  --border2:  rgba(255,255,255,0.15);
+  --txt:      #e8eaf0;
+  --txt2:     #7c8496;
+  --txt3:     #4a5168;
+  --green:    #00c878;
+  --red:      #f04a4a;
+  --amber:    #f0a030;
+  --blue:     #4a8fff;
+  --radius:   10px;
+  --font:     'Inter', system-ui, -apple-system, sans-serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--txt);
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.5;
+  min-height: 100vh;
+  padding: 20px;
+}
+
+/* ── Layout ───────────────────────────────────────── */
+.app { max-width: 1140px; margin: 0 auto; }
+
+.header { margin-bottom: 20px; }
+.header h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.3px; color: var(--txt); }
+.header p  { font-size: 12px; color: var(--txt2); margin-top: 3px; }
+
+.grid { display: grid; grid-template-columns: 280px 1fr; gap: 16px; align-items: start; }
+
+@media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+
+/* ── Cards ────────────────────────────────────────── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.card-title {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--txt3);
+  margin-bottom: 14px;
+}
+
+/* ── Controls ─────────────────────────────────────── */
+.ctrl { margin-bottom: 12px; }
+.ctrl-head { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.ctrl-label { font-size: 11px; color: var(--txt2); }
+.ctrl-val   { font-size: 11px; font-weight: 600; color: var(--txt); }
+.ctrl input[type=range] {
+  width: 100%;
+  appearance: none;
+  height: 4px;
+  background: var(--surface2);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+.ctrl input[type=range]::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px; height: 14px;
+  background: var(--green);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.ctrl input[type=range]::-moz-range-thumb {
+  width: 14px; height: 14px;
+  background: var(--green);
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+}
+.ctrl-hint { font-size: 10px; color: var(--txt3); margin-top: 2px; }
+.be-note { font-size: 10px; color: var(--amber); margin-top: 3px; }
+
+.divider { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
+
+/* ── Toggle ───────────────────────────────────────── */
+.tog-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.tog-label { font-size: 11px; color: var(--txt2); }
+.toggle { position: relative; width: 34px; height: 18px; flex-shrink: 0; }
+.toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
+.toggle-track {
+  position: absolute; inset: 0;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 9px;
+  transition: background 0.2s, border-color 0.2s;
+}
+.toggle input:checked ~ .toggle-track { background: var(--green); border-color: var(--green); }
+.toggle-thumb {
+  position: absolute;
+  top: 3px; left: 3px;
+  width: 12px; height: 12px;
+  background: #fff;
+  border-radius: 50%;
+  transition: left 0.2s;
+}
+.toggle input:checked ~ .toggle-thumb { left: 19px; }
+
+/* ── Number input ─────────────────────────────────── */
+.fa-rule { display: grid; grid-template-columns: 1fr 88px; gap: 8px; align-items: center; margin-bottom: 8px; }
+.fa-rule span { font-size: 11px; color: var(--txt2); }
+.fa-rule input[type=number] {
+  padding: 5px 8px;
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--txt);
+  font-size: 11px;
+  width: 100%;
+}
+.section-sub {
+  font-size: 10px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .06em;
+  color: var(--txt3); margin: 10px 0 6px;
+}
+
+/* ── Save bar ─────────────────────────────────────── */
+.savebar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+.savebar button {
+  padding: 6px 14px;
+  font-size: 11px; font-weight: 500;
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--txt);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.savebar button:hover { background: var(--surface2); border-color: var(--border2); }
+.savebar button.primary { border-color: var(--green); color: var(--green); }
+.save-status { font-size: 10px; color: var(--txt3); }
+
+/* ── Tabs ─────────────────────────────────────────── */
+.tabs { display: flex; gap: 4px; margin-bottom: 14px; flex-wrap: wrap; }
+.tab-btn {
+  padding: 5px 12px;
+  font-size: 11px; font-weight: 500;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--txt2);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.tab-btn:hover { background: var(--surface2); color: var(--txt); }
+.tab-btn.active { background: var(--surface2); color: var(--txt); border-color: var(--border2); }
+
+/* ── Metric grid ──────────────────────────────────── */
+.mg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.mg4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+@media (max-width: 500px) { .mg4 { grid-template-columns: 1fr 1fr; } }
+
+.metric {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.metric-label { font-size: 10px; color: var(--txt3); margin-bottom: 3px; }
+.metric-val   { font-size: 18px; font-weight: 600; color: var(--txt); }
+.metric-val.pos  { color: var(--green); }
+.metric-val.neg  { color: var(--red); }
+.metric-val.warn { color: var(--amber); }
+.metric-val.info { color: var(--blue); }
+
+/* ── Chart wrapper ────────────────────────────────── */
+.chart-box { position: relative; width: 100%; height: 240px; margin: 8px 0; }
+.chart-box.tall { height: 270px; }
+
+/* ── Legend ───────────────────────────────────────── */
+.legend { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; }
+.legend-item { display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--txt2); }
+.legend-swatch { width: 8px; height: 8px; border-radius: 2px; }
+
+/* ── Format bar ───────────────────────────────────── */
+.fmt-bar { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 8px; }
+.fmt-btn {
+  padding: 3px 10px;
+  font-size: 10px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--txt2);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.fmt-btn:hover { background: var(--surface2); color: var(--txt); }
+.fmt-btn.active { background: var(--surface2); color: var(--txt); border-color: var(--border2); }
+
+/* ── Chart description ────────────────────────────── */
+.chart-desc {
+  font-size: 10px; color: var(--txt3);
+  background: var(--surface2);
+  border-radius: 6px;
+  padding: 6px 10px;
+  margin-top: 4px;
+  line-height: 1.6;
+}
+
+/* ── Edge health ──────────────────────────────────── */
+.health-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+}
+.health-row:last-child { border-bottom: none; }
+.health-left { display: flex; align-items: center; gap: 6px; color: var(--txt2); }
+.health-icon { font-size: 12px; font-weight: 700; }
+.health-icon.ok  { color: var(--green); }
+.health-icon.bad { color: var(--red); }
+.health-val { font-weight: 600; color: var(--txt); }
+
+/* ── Streak table ─────────────────────────────────── */
+.streak-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+}
+.streak-row:last-child { border-bottom: none; }
+
+/* ── Recovery inputs ──────────────────────────────── */
+.rec-input {
+  width: 100%; margin-top: 5px; padding: 5px 8px;
+  border: 1px solid var(--border2); border-radius: 6px;
+  background: var(--bg); color: var(--txt);
+  font-size: 15px; font-weight: 600;
+}
+
+/* ── Funded off notice ────────────────────────────── */
+.funded-notice {
+  padding: 30px;
+  text-align: center;
+  color: var(--txt3);
+  font-size: 12px;
+}
+
+/* ── He impact ────────────────────────────────────── */
+.he-row {
+  display: flex; justify-content: space-between;
+  font-size: 11px; padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+.he-row:last-child { border-bottom: none; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <h1>MNQ Strategy Simulator</h1>
+    <p>ICT / SMC intraday reversal &mdash; London &amp; New York killzone model</p>
+  </div>
+
+  <div class="savebar">
+    <button class="primary" onclick="saveState()">&#x1F4BE; Save</button>
+    <button onclick="loadState()">&#x2B06; Load saved</button>
+    <button onclick="resetDefaults()">&#x21BA; Reset defaults</button>
+    <span class="save-status" id="save-status"></span>
+  </div>
+
+  <div class="grid">
+
+    <!-- LEFT COLUMN: controls -->
+    <div id="left-col">
+
+      <div class="card">
+        <div class="card-title">Core strategy</div>
+        <div class="ctrl">
+          <div class="ctrl-head"><span class="ctrl-label">Win rate</span><span class="ctrl-val" id="v-wr">41.7%</span></div>
+          <input type="range" min="5" max="80" step="0.5" value="41.7" id="s-wr" oninput="sync()">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-head"><span class="ctrl-label">Loss rate</span><span class="ctrl-val" id="v-lr">33.3%</span></div>
+          <input type="range" min="5" max="80" step="0.5" value="33.3" id="s-lr" oninput="sync()">
+          <div class="be-note" id="be-disp">Breakeven rate: 25.0%</div>
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-head"><span class="ctrl-label">Avg winner (R)</span><span class="ctrl-val" id="v-aw">4.5R</span></div>
+          <input type="range" min="0.5" max="10" step="0.1" value="4.5" id="s-aw" oninput="sync()">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-head"><span class="ctrl-label">Avg loser (R)</span><span class="ctrl-val" id="v-al">1.0R</span></div>
+          <input type="range" min="0.5" max="3" step="0.1" value="1.0" id="s-al" oninput="sync()">
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Account &amp; risk</div>
+        <div class="ctrl">
+          <div class="ctrl-head"><span class="ctrl-label">Risk per trade ($)</span><span class="ctrl-val" id="v-rpt">$350</span></div>
+          <input type="range" min="50" max="1000" step="25" value="350" id="s-rpt" oninput="sync()">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-head"><span class="ctrl-label">Account size ($)</span><span class="ctrl-val" id="v-acc">$50,000</span></div>
+          <input type="range" min="10000" max="200000" step="1000" value="50000" id="s-acc" oninput="sync()">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-head"><span class="ctrl-label">Daily loss limit ($)</span><span class="ctrl-val" id="v-dll">$2,000</span></div>
+          <input type="range" min="500" max="10000" step="100" value="2000" id="s-dll" oninput="sync()">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-head"><span class="ctrl-label">Friction / trade ($)</span><span class="ctrl-val" id="v-fee">$10</span></div>
+          <input type="range" min="0" max="60" step="1" value="10" id="s-fee" oninput="sync()">
+        </div>
+        <div class="divider"></div>
+        <div class="tog-row">
+          <span class="tog-label">Compounding (% equity)</span>
+          <label class="toggle"><input type="checkbox" id="t-comp" onchange="sync()"><span class="toggle-track"></span><span class="toggle-thumb"></span></label>
+        </div>
+        <div id="comp-sl" style="display:none">
+          <div class="ctrl">
+            <div class="ctrl-head"><span class="ctrl-label">Risk % of equity</span><span class="ctrl-val" id="v-riskpct">0.7%</span></div>
+            <input type="range" min="0.1" max="3" step="0.1" value="0.7" id="s-riskpct" oninput="sync()">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Trade frequency</div>
+        <div class="ctrl">
+          <div class="ctrl-head"><span class="ctrl-label">Trades per week</span><span class="ctrl-val" id="v-tpw">5</span></div>
+          <input type="range" min="1" max="15" step="1" value="5" id="s-tpw" oninput="sync()">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-head"><span class="ctrl-label">Max trades / day</span><span class="ctrl-val" id="v-mtd">2</span></div>
+          <input type="range" min="1" max="5" step="1" value="2" id="s-mtd" oninput="sync()">
+        </div>
+        <div class="divider"></div>
+        <div class="tog-row">
+          <span class="tog-label">Setup frequency filter</span>
+          <label class="toggle"><input type="checkbox" id="t-sff" onchange="sync()"><span class="toggle-track"></span><span class="toggle-thumb"></span></label>
+        </div>
+        <div id="sff-sl" style="display:none">
+          <div class="ctrl">
+            <div class="ctrl-head"><span class="ctrl-label">% days — no valid FVG</span><span class="ctrl-val" id="v-nofvg">30%</span></div>
+            <input type="range" min="0" max="70" step="5" value="30" id="s-nofvg" oninput="sync()">
+          </div>
+          <div class="ctrl">
+            <div class="ctrl-head"><span class="ctrl-label">% days — choppy</span><span class="ctrl-val" id="v-chop">20%</span></div>
+            <input type="range" min="0" max="50" step="5" value="20" id="s-chop" oninput="sync()">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Human error</div>
+        <div class="tog-row">
+          <span class="tog-label">Enable human error model</span>
+          <label class="toggle"><input type="checkbox" id="t-he" onchange="sync()"><span class="toggle-track"></span><span class="toggle-thumb"></span></label>
+        </div>
+        <div id="he-sl" style="display:none">
+          <div class="ctrl">
+            <div class="ctrl-head"><span class="ctrl-label">Early exit rate</span><span class="ctrl-val" id="v-eex">15%</span></div>
+            <input type="range" min="0" max="50" step="5" value="15" id="s-eex" oninput="sync()">
+            <div class="ctrl-hint">Closes winners at 50% of target</div>
+          </div>
+          <div class="ctrl">
+            <div class="ctrl-head"><span class="ctrl-label">Stop move rate</span><span class="ctrl-val" id="v-smv">10%</span></div>
+            <input type="range" min="0" max="40" step="5" value="10" id="s-smv" oninput="sync()">
+            <div class="ctrl-hint">Turns 1R loss into 1.5R loss</div>
+          </div>
+          <div class="ctrl">
+            <div class="ctrl-head"><span class="ctrl-label">Revenge trade rate</span><span class="ctrl-val" id="v-rev">8%</span></div>
+            <input type="range" min="0" max="30" step="2" value="8" id="s-rev" oninput="sync()">
+            <div class="ctrl-hint">Unplanned extra trade after loss</div>
+          </div>
+          <div class="ctrl">
+            <div class="ctrl-head"><span class="ctrl-label">Oversize rate</span><span class="ctrl-val" id="v-ovs">5%</span></div>
+            <input type="range" min="0" max="20" step="1" value="5" id="s-ovs" oninput="sync()">
+            <div class="ctrl-hint">2&times; risk on this % of trades</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Funded account rules</div>
+        <div class="tog-row">
+          <span class="tog-label">Enable funded account rules</span>
+          <label class="toggle"><input type="checkbox" id="t-fa" onchange="sync()"><span class="toggle-track"></span><span class="toggle-thumb"></span></label>
+        </div>
+        <div id="fa-rules" style="display:none">
+          <div class="section-sub">Drawdown limits</div>
+          <div class="fa-rule"><span>Max overall drawdown ($)</span><input type="number" id="fa-odd" value="3000" min="500" max="20000" step="100" onchange="sync()"></div>
+          <div class="fa-rule"><span>Max daily loss ($)</span><input type="number" id="fa-dll" value="2000" min="100" max="10000" step="100" onchange="sync()"></div>
+          <div class="section-sub">Profit targets</div>
+          <div class="fa-rule"><span>Profit target to pass ($)</span><input type="number" id="fa-pt" value="3000" min="0" max="50000" step="100" onchange="sync()"></div>
+          <div class="section-sub">Consistency rules</div>
+          <div class="fa-rule"><span>Max single-day profit (% of total)</span><input type="number" id="fa-cons" value="40" min="0" max="100" step="5" onchange="sync()"></div>
+          <div class="fa-rule"><span>Min trading days required</span><input type="number" id="fa-days" value="5" min="0" max="30" step="1" onchange="sync()"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Simulation</div>
+        <div class="ctrl">
+          <div class="ctrl-head"><span class="ctrl-label">Monte Carlo paths</span><span class="ctrl-val" id="v-sims">400</span></div>
+          <input type="range" min="100" max="1000" step="100" value="400" id="s-sims" oninput="sync()">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-head"><span class="ctrl-label">Equity curves shown</span><span class="ctrl-val" id="v-ecn">20</span></div>
+          <input type="range" min="5" max="60" step="5" value="20" id="s-ecn" oninput="sync()">
+        </div>
+      </div>
+
+    </div><!-- /left-col -->
+
+    <!-- RIGHT COLUMN: tabs + content -->
+    <div id="right-col">
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="overview" onclick="showTab('overview')">Overview</button>
+        <button class="tab-btn" data-tab="equity"   onclick="showTab('equity')">Equity curves</button>
+        <button class="tab-btn" data-tab="mc"       onclick="showTab('mc')">Monte Carlo</button>
+        <button class="tab-btn" data-tab="drawdown" onclick="showTab('drawdown')">Drawdown</button>
+        <button class="tab-btn" data-tab="recovery" onclick="showTab('recovery')">DD Recovery</button>
+        <button class="tab-btn" data-tab="streaks"  onclick="showTab('streaks')">Streaks</button>
+        <button class="tab-btn" data-tab="funded"   onclick="showTab('funded')">Funded rules</button>
+      </div>
+
+      <!-- OVERVIEW -->
+      <div id="tab-overview">
+        <div class="mg4">
+          <div class="metric"><div class="metric-label">Expectancy</div><div class="metric-val" id="m-exp">—</div></div>
+          <div class="metric"><div class="metric-label">Net $ / trade</div><div class="metric-val" id="m-netpt">—</div></div>
+          <div class="metric"><div class="metric-label">Monthly P&amp;L</div><div class="metric-val" id="m-mo">—</div></div>
+          <div class="metric"><div class="metric-label">Annual P&amp;L</div><div class="metric-val" id="m-an">—</div></div>
+        </div>
+        <div class="mg4">
+          <div class="metric"><div class="metric-label">Annual return %</div><div class="metric-val" id="m-anpct">—</div></div>
+          <div class="metric"><div class="metric-label">Breakeven WR</div><div class="metric-val" id="m-bewr">—</div></div>
+          <div class="metric"><div class="metric-label">Eff. trades / wk</div><div class="metric-val" id="m-etpw">—</div></div>
+          <div class="metric"><div class="metric-label">Risk % of account</div><div class="metric-val" id="m-rpct">—</div></div>
+        </div>
+        <div class="card" style="margin-bottom:10px">
+          <div class="card-title">Edge health</div>
+          <div id="edge-rows"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Human error impact</div>
+          <div id="he-impact"></div>
+        </div>
+      </div>
+
+      <!-- EQUITY -->
+      <div id="tab-equity" style="display:none">
+        <div class="mg4">
+          <div class="metric"><div class="metric-label">Median final equity</div><div class="metric-val pos" id="eq-med">—</div></div>
+          <div class="metric"><div class="metric-label">10th pct equity</div><div class="metric-val" id="eq-p10">—</div></div>
+          <div class="metric"><div class="metric-label">90th pct equity</div><div class="metric-val pos" id="eq-p90">—</div></div>
+          <div class="metric"><div class="metric-label">% paths profitable</div><div class="metric-val pos" id="eq-prof">—</div></div>
+        </div>
+        <div class="fmt-bar" id="fmt-equity"></div>
+        <div class="legend" id="leg-equity"></div>
+        <div class="chart-box tall"><canvas id="c-equity"></canvas></div>
+        <div class="chart-desc" id="desc-equity"></div>
+      </div>
+
+      <!-- MONTE CARLO -->
+      <div id="tab-mc" style="display:none">
+        <div class="mg4">
+          <div class="metric"><div class="metric-label">Median P&amp;L</div><div class="metric-val" id="mc-med">—</div></div>
+          <div class="metric"><div class="metric-label">10th pct P&amp;L</div><div class="metric-val" id="mc-p10">—</div></div>
+          <div class="metric"><div class="metric-label">90th pct P&amp;L</div><div class="metric-val" id="mc-p90">—</div></div>
+          <div class="metric"><div class="metric-label">% profitable</div><div class="metric-val" id="mc-prof">—</div></div>
+        </div>
+        <div class="fmt-bar" id="fmt-mc"></div>
+        <div class="legend" id="leg-mc"></div>
+        <div class="chart-box tall"><canvas id="c-mc"></canvas></div>
+        <div class="chart-desc" id="desc-mc"></div>
+      </div>
+
+      <!-- DRAWDOWN -->
+      <div id="tab-drawdown" style="display:none">
+        <div class="mg4">
+          <div class="metric"><div class="metric-label">Median max DD</div><div class="metric-val warn" id="dd-med">—</div></div>
+          <div class="metric"><div class="metric-label">90th pct DD</div><div class="metric-val warn" id="dd-p90">—</div></div>
+          <div class="metric"><div class="metric-label">95th pct DD</div><div class="metric-val neg" id="dd-p95">—</div></div>
+          <div class="metric"><div class="metric-label">Worst path DD</div><div class="metric-val neg" id="dd-max">—</div></div>
+        </div>
+        <div class="fmt-bar" id="fmt-dd"></div>
+        <div class="legend" id="leg-dd"></div>
+        <div class="chart-box tall"><canvas id="c-dd"></canvas></div>
+        <div class="chart-desc" id="desc-dd"></div>
+      </div>
+
+      <!-- DD RECOVERY -->
+      <div id="tab-recovery" style="display:none">
+        <div class="mg2">
+          <div class="metric"><div class="metric-label">Drawdown to recover ($)</div><input class="rec-input" type="number" id="rec-dd" value="2000" min="100" max="100000" step="100" oninput="renderRecovery()"></div>
+          <div class="metric"><div class="metric-label">Confidence target (%)</div><input class="rec-input" type="number" id="rec-conf" value="75" min="50" max="99" step="5" oninput="renderRecovery()"></div>
+        </div>
+        <div class="mg4" style="margin-top:4px">
+          <div class="metric"><div class="metric-label">Trades needed (EV)</div><div class="metric-val info" id="rec-trades">—</div></div>
+          <div class="metric"><div class="metric-label">Time to recover</div><div class="metric-val info" id="rec-time">—</div></div>
+          <div class="metric"><div class="metric-label">P(recover before ruin)</div><div class="metric-val" id="rec-prob">—</div></div>
+          <div class="metric"><div class="metric-label">Median recovery</div><div class="metric-val" id="rec-med">—</div></div>
+        </div>
+        <div class="mg2">
+          <div class="metric"><div class="metric-label">Ruin threshold ($)</div><div class="metric-val neg" id="rec-ruin">—</div></div>
+          <div class="metric"><div class="metric-label">Worst 10% recovery</div><div class="metric-val warn" id="rec-worst">—</div></div>
+        </div>
+        <div class="fmt-bar" id="fmt-rec"></div>
+        <div class="legend" id="leg-rec"></div>
+        <div class="chart-box tall"><canvas id="c-rec"></canvas></div>
+        <div class="chart-desc" id="desc-rec"></div>
+      </div>
+
+      <!-- STREAKS -->
+      <div id="tab-streaks" style="display:none">
+        <div class="mg4">
+          <div class="metric"><div class="metric-label">Exp. max streak (100T)</div><div class="metric-val warn" id="str-100">—</div></div>
+          <div class="metric"><div class="metric-label">Exp. max streak (260T)</div><div class="metric-val warn" id="str-260">—</div></div>
+          <div class="metric"><div class="metric-label">Cost max streak (100T)</div><div class="metric-val neg" id="str-c100">—</div></div>
+          <div class="metric"><div class="metric-label">Cost max streak (260T)</div><div class="metric-val neg" id="str-c260">—</div></div>
+        </div>
+        <div class="fmt-bar" id="fmt-streaks"></div>
+        <div class="legend" id="leg-streaks"></div>
+        <div class="chart-box"><canvas id="c-streaks"></canvas></div>
+        <div class="chart-desc" id="desc-streaks"></div>
+        <div class="card" style="margin-top:12px;margin-bottom:0">
+          <div class="card-title">Loss streak probability table</div>
+          <div id="streak-rows"></div>
+        </div>
+      </div>
+
+      <!-- FUNDED -->
+      <div id="tab-funded" style="display:none">
+        <div id="funded-off" class="funded-notice">Enable funded account rules in the left panel to see analysis here.</div>
+        <div id="funded-on" style="display:none">
+          <div class="mg4">
+            <div class="metric"><div class="metric-label">Pass probability</div><div class="metric-val" id="fa-passp">—</div></div>
+            <div class="metric"><div class="metric-label">Avg trades to pass</div><div class="metric-val" id="fa-avgpass">—</div></div>
+            <div class="metric"><div class="metric-label">Breach rate</div><div class="metric-val neg" id="fa-breach">—</div></div>
+            <div class="metric"><div class="metric-label">Consistency fail rate</div><div class="metric-val warn" id="fa-consfail">—</div></div>
+          </div>
+          <div class="card" style="margin-bottom:10px">
+            <div class="card-title">Rule compliance check</div>
+            <div id="fa-checks"></div>
+          </div>
+          <div class="fmt-bar" id="fmt-fa"></div>
+          <div class="legend" id="leg-fa"></div>
+          <div class="chart-box"><canvas id="c-fa"></canvas></div>
+          <div class="chart-desc" id="desc-fa"></div>
+        </div>
+      </div>
+
+    </div><!-- /right-col -->
+  </div><!-- /grid -->
+</div><!-- /app -->
+
+<script>
+/* ── helpers ─────────────────────────────────── */
+const fD = v => (v < 0 ? '-$' : '$') + Math.abs(Math.round(v)).toLocaleString();
+const fR = v => (v >= 0 ? '+' : '') + v.toFixed(2) + 'R';
+const fP = v => v.toFixed(1) + '%';
+const g  = id => document.getElementById(id);
+const pctA = (arr, p) => {
+  const s = [...arr].sort((a, b) => a - b);
+  return s[Math.max(0, Math.min(Math.floor(p / 100 * (s.length - 1)), s.length - 1))] || 0;
+};
+const meanA = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
+
+/* ── chart registry ──────────────────────────── */
+const CH = {};
+function killChart(id) { if (CH[id]) { CH[id].destroy(); delete CH[id]; } }
+function mkChart(id, cfg) { killChart(id); CH[id] = new Chart(g(id).getContext('2d'), cfg); }
+function setBoxH(canvasId, h) {
+  const el = g(canvasId);
+  if (el && el.parentElement) el.parentElement.style.height = h + 'px';
+}
+
+/* ── state ───────────────────────────────────── */
+let currentTab = 'overview';
+
+const FMT = {
+  equity:  [{id:'line',label:'Line'},{id:'area',label:'Area'},{id:'fan',label:'Fan'},{id:'scatter',label:'Scatter'}],
+  mc:      [{id:'histogram',label:'Histogram'},{id:'bar',label:'Bar'},{id:'cdf',label:'CDF'},{id:'hbar',label:'Horiz. bar'}],
+  dd:      [{id:'histogram',label:'Histogram'},{id:'bar',label:'Bar'},{id:'cdf',label:'CDF'},{id:'area',label:'Area'}],
+  rec:     [{id:'bar',label:'Bar'},{id:'line',label:'Line'},{id:'area',label:'Area'}],
+  streaks: [{id:'bar',label:'Bar'},{id:'line',label:'Line'},{id:'area',label:'Area'},{id:'hbar',label:'Horiz.'},{id:'scatter',label:'Scatter'}],
+  fa:      [{id:'bar',label:'Bar'},{id:'doughnut',label:'Doughnut'},{id:'pie',label:'Pie'},{id:'hbar',label:'Horiz.'}]
+};
+
+const DESC = {
+  equity:{
+    line:'Each line = one MC path. Green = profitable, red = loss, blue = median.',
+    area:'Shaded band = 25th–75th percentile equity at each step with median overlaid.',
+    fan:'5-percentile fan (10/25/50/75/90) showing how outcomes diverge over time.',
+    scatter:'Each dot = one path\'s final equity — full distribution of possible outcomes.'
+  },
+  mc:{
+    histogram:'Fine-grained histogram of final P&L across all simulated paths.',
+    bar:'Coarser bar view of P&L buckets. Green = net profit, red = net loss.',
+    cdf:'Cumulative distribution — probability of ending at or below each P&L level.',
+    hbar:'Horizontal bar view of P&L bucket counts.'
+  },
+  dd:{
+    histogram:'Fine-grained histogram of maximum drawdown experienced per path.',
+    bar:'Coarser bar chart of max drawdown distribution.',
+    cdf:'Cumulative probability that max drawdown is at or below a given level.',
+    area:'Area chart emphasising the shape of the drawdown distribution.'
+  },
+  rec:{
+    bar:'Bar chart — number of trades needed to recover the specified drawdown.',
+    line:'Line chart of recovery trade count distribution.',
+    area:'Area chart of recovery distribution.'
+  },
+  streaks:{
+    bar:'Probability of each consecutive loss streak length — exponential decay is clear.',
+    line:'Line chart — makes the exponential decay of streak probability visible.',
+    area:'Area chart — filled shape shows where probability mass sits.',
+    hbar:'Horizontal bars — easier comparison across streak lengths.',
+    scatter:'Each dot = one streak length plotted against its probability.'
+  },
+  fa:{
+    bar:'Bar chart of pass / breach / consistency-fail / no-result counts.',
+    doughnut:'Doughnut chart of outcome proportions.',
+    pie:'Pie chart of outcome proportions.',
+    hbar:'Horizontal bar view of outcome counts.'
+  }
+};
+
+let activeFmt = {equity:'line', mc:'histogram', dd:'histogram', rec:'bar', streaks:'bar', fa:'bar'};
+
+/* ── get params ──────────────────────────────── */
+function getP() {
+  return {
+    wr: +g('s-wr').value / 100, lr: +g('s-lr').value / 100,
+    aw: +g('s-aw').value, al: +g('s-al').value,
+    rpt: +g('s-rpt').value, acc: +g('s-acc').value,
+    dll: +g('s-dll').value, fee: +g('s-fee').value,
+    tpw: +g('s-tpw').value, mtd: +g('s-mtd').value,
+    sims: +g('s-sims').value, ecn: +g('s-ecn').value,
+    riskpct: +g('s-riskpct').value / 100,
+    nofvg: +g('s-nofvg').value / 100, chop: +g('s-chop').value / 100,
+    eex: +g('s-eex').value / 100, smv: +g('s-smv').value / 100,
+    rev: +g('s-rev').value / 100, ovs: +g('s-ovs').value / 100,
+    comp: g('t-comp').checked, sff: g('t-sff').checked,
+    he: g('t-he').checked, fa: g('t-fa').checked,
+    fa_odd: +g('fa-odd').value, fa_dll: +g('fa-dll').value,
+    fa_pt: +g('fa-pt').value, fa_cons: +g('fa-cons').value / 100,
+    fa_days: +g('fa-days').value
+  };
+}
+
+function effTrades(p) {
+  if (!p.sff) return p.tpw;
+  return p.tpw * (1 - p.nofvg) * (1 - p.chop * 0.5);
+}
+
+/* ── simulation ──────────────────────────────── */
+function drawTrade(p, eq) {
+  const risk = p.comp ? eq * p.riskpct : p.rpt;
+  const r = Math.random();
+  let R = r < p.wr ? p.aw : r < p.wr + p.lr ? -p.al : 0;
+  const isW = R > 0, isL = R < 0;
+  if (p.he) {
+    if (isW && Math.random() < p.eex) R = p.aw * 0.5;
+    if (isL && Math.random() < p.smv) R = -p.al * 1.5;
+    if (isL && Math.random() < p.rev) R += -p.al;
+    if (Math.random() < p.ovs) R *= 2;
+  }
+  return R * risk - p.fee;
+}
+
+function runMC(nT, p) {
+  const finals = [], maxDDs = [], paths = [];
+  for (let s = 0; s < p.sims; s++) {
+    let bal = 0, pk = 0, mdd = 0, path = [p.acc];
+    for (let t = 0; t < nT; t++) {
+      bal += drawTrade(p, p.acc + bal);
+      const eq = p.acc + bal;
+      if (eq > p.acc + pk) pk = eq - p.acc;
+      const dd = (p.acc + pk) - eq;
+      if (dd > mdd) mdd = dd;
+      if (s < p.ecn) path.push(Math.round(eq));
+    }
+    finals.push(Math.round(bal)); maxDDs.push(Math.round(mdd));
+    if (s < p.ecn) paths.push(path);
+  }
+  return { finals, maxDDs, paths };
+}
+
+function runFunded(p) {
+  const nT = Math.round(p.tpw * 52);
+  let passed = 0, breached = 0, consFail = 0, tradesToPass = [];
+  for (let s = 0; s < p.sims; s++) {
+    let bal = 0, pk = 0, mdd = 0, done = false, days = 0, maxDayPnl = 0, dayBal = 0, result = 'none';
+    for (let t = 0; t < nT && !done; t++) {
+      const tr = drawTrade(p, p.acc + bal); bal += tr; dayBal += tr;
+      if (dayBal > 0) maxDayPnl = Math.max(maxDayPnl, dayBal);
+      if (bal > pk) pk = bal;
+      const dd = pk - bal; if (dd > mdd) mdd = dd;
+      if ((t + 1) % p.mtd === 0) { days++; dayBal = 0; }
+      if (mdd >= p.fa_odd || bal <= -p.fa_dll) { done = true; result = 'breach'; }
+      else if (bal >= p.fa_pt && days >= p.fa_days) {
+        if (p.fa_cons > 0 && bal > 0 && maxDayPnl / bal > p.fa_cons) { done = true; result = 'consfail'; }
+        else { done = true; result = 'pass'; tradesToPass.push(t + 1); }
+      }
+    }
+    if (result === 'pass') passed++;
+    else if (result === 'breach') breached++;
+    else if (result === 'consfail') consFail++;
+  }
+  return { passed, breached, consFail, tradesToPass, total: p.sims };
+}
+
+function histogram(data, bins) {
+  const mn = Math.min(...data), mx = Math.max(...data);
+  if (mn === mx) return { labels: [mn], counts: [data.length], min: mn, width: 1 };
+  const w = (mx - mn) / bins, counts = Array(bins).fill(0), labels = [];
+  for (let i = 0; i < bins; i++) labels.push(mn + (i + 0.5) * w);
+  data.forEach(v => { let b = Math.floor((v - mn) / w); if (b >= bins) b = bins - 1; counts[b]++; });
+  return { labels, counts, min: mn, width: w };
+}
+
+/* ── chart helpers ───────────────────────────── */
+const gridColor = 'rgba(255,255,255,0.05)';
+const baseScales = (yFmt) => ({
+  x: { ticks: { maxRotation: 45, autoSkip: true, maxTicksLimit: 10, font: { size: 10 }, color: '#4a5168' }, grid: { display: false } },
+  y: { ticks: { font: { size: 10 }, color: '#4a5168', callback: yFmt || (v => v) }, grid: { color: gridColor } }
+});
+const basePlugins = (tipFmt) => ({
+  legend: { display: false },
+  tooltip: tipFmt ? { callbacks: { label: tipFmt } } : {}
+});
+
+function setLeg(key, items) {
+  const el = g('leg-' + key); if (!el) return;
+  el.innerHTML = items.map(i => `<div class="legend-item"><span class="legend-swatch" style="background:${i.col};opacity:${i.op||1}"></span>${i.label}</div>`).join('');
+}
+function setDesc(key, txt) { const el = g('desc-' + key); if (el) el.textContent = txt || ''; }
+
+/* ── fmt bar ─────────────────────────────────── */
+function buildFmtBar(key) {
+  const el = g('fmt-' + key); if (!el) return;
+  el.innerHTML = FMT[key].map(f =>
+    `<button class="fmt-btn ${activeFmt[key] === f.id ? 'active' : ''}" onclick="setFmt('${key}','${f.id}')">${f.label}</button>`
+  ).join('');
+}
+function setFmt(key, fmt) { activeFmt[key] = fmt; buildFmtBar(key); renderTabContent(key); }
+
+/* ── renderers ───────────────────────────────── */
+function renderEquity() {
+  const p = getP(); const nT = Math.round(effTrades(p) * 52);
+  const d = runMC(nT, p); const finals = d.paths.map(x => x[x.length - 1]);
+  const med = pctA(finals, 50), p10 = pctA(finals, 10), p90 = pctA(finals, 90);
+  const prof = finals.filter(v => v >= p.acc).length;
+  g('eq-med').textContent = fD(med); g('eq-med').className = 'metric-val ' + (med >= p.acc ? 'pos' : 'neg');
+  g('eq-p10').textContent = fD(p10); g('eq-p10').className = 'metric-val ' + (p10 >= p.acc ? 'pos' : 'neg');
+  g('eq-p90').textContent = fD(p90);
+  g('eq-prof').textContent = fP(prof / d.paths.length * 100);
+  const labels = Array.from({ length: nT + 1 }, (_, i) => i);
+  const fmt = activeFmt.equity; setDesc('equity', DESC.equity[fmt]); killChart('c-equity'); setBoxH('c-equity', 270);
+  if (fmt === 'line') {
+    setLeg('equity', [{ col: '#00c878', op: .5, label: 'Profitable' }, { col: '#f04a4a', op: .4, label: 'Loss' }, { col: '#4a8fff', label: 'Median' }]);
+    const ds = d.paths.map(path => ({ data: path, borderColor: path[path.length - 1] >= p.acc ? 'rgba(0,200,120,0.25)' : 'rgba(240,74,74,0.2)', borderWidth: 1, pointRadius: 0, fill: false, tension: .2 }));
+    const mp = d.paths.reduce((b, x) => Math.abs(x[x.length - 1] - med) < Math.abs(b[b.length - 1] - med) ? x : b, d.paths[0]);
+    ds.push({ data: mp, borderColor: '#4a8fff', borderWidth: 2.5, pointRadius: 0, fill: false, tension: .2 });
+    mkChart('c-equity', { type: 'line', data: { labels, datasets: ds }, options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: basePlugins(), scales: baseScales(v => fD(v)) } });
+  } else if (fmt === 'area') {
+    setLeg('equity', [{ col: '#00c878', op: .2, label: '25–75th pct band' }, { col: '#4a8fff', label: 'Median' }]);
+    const b25 = [], b75 = [], bmed = [];
+    for (let t = 0; t <= nT; t++) { const vs = d.paths.map(x => x[t]).sort((a, b) => a - b); b25.push(vs[Math.floor(vs.length * .25)]); b75.push(vs[Math.floor(vs.length * .75)]); bmed.push(vs[Math.floor(vs.length * .5)]); }
+    mkChart('c-equity', { type: 'line', data: { labels, datasets: [{ data: b75, borderColor: 'rgba(0,200,120,.35)', borderWidth: 1, pointRadius: 0, fill: '+1', backgroundColor: 'rgba(0,200,120,.1)', tension: .3 }, { data: b25, borderColor: 'rgba(0,200,120,.35)', borderWidth: 1, pointRadius: 0, fill: false, tension: .3 }, { data: bmed, borderColor: '#4a8fff', borderWidth: 2, pointRadius: 0, fill: false, tension: .3 }] }, options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: basePlugins(), scales: baseScales(v => fD(v)) } });
+  } else if (fmt === 'fan') {
+    setLeg('equity', [{ col: '#4a8fff', op: .15, label: '10–90th pct' }, { col: '#4a8fff', op: .3, label: '25–75th pct' }, { col: '#4a8fff', label: 'Median' }]);
+    const bds = [10, 25, 50, 75, 90].map(b => { const arr = []; for (let t = 0; t <= nT; t++) { const vs = d.paths.map(x => x[t]).sort((a, c) => a - c); arr.push(vs[Math.floor(vs.length * (b / 100))]); } return arr; });
+    mkChart('c-equity', { type: 'line', data: { labels, datasets: [{ data: bds[0], borderColor: 'rgba(74,143,255,.12)', borderWidth: 1, pointRadius: 0, fill: '+3', backgroundColor: 'rgba(74,143,255,.06)', tension: .3 }, { data: bds[1], borderColor: 'rgba(74,143,255,.22)', borderWidth: 1, pointRadius: 0, fill: '+1', backgroundColor: 'rgba(74,143,255,.1)', tension: .3 }, { data: bds[2], borderColor: '#4a8fff', borderWidth: 2.5, pointRadius: 0, fill: false, tension: .3 }, { data: bds[3], borderColor: 'rgba(74,143,255,.22)', borderWidth: 1, pointRadius: 0, fill: false, tension: .3 }, { data: bds[4], borderColor: 'rgba(74,143,255,.12)', borderWidth: 1, pointRadius: 0, fill: false, tension: .3 }] }, options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: basePlugins(), scales: baseScales(v => fD(v)) } });
+  } else if (fmt === 'scatter') {
+    setLeg('equity', [{ col: '#00c878', op: .7, label: 'Profitable' }, { col: '#f04a4a', op: .7, label: 'Loss' }]);
+    const pts = finals.map((v, i) => ({ x: i + 1, y: v }));
+    mkChart('c-equity', { type: 'scatter', data: { datasets: [{ data: pts.filter(x => x.y >= p.acc), backgroundColor: 'rgba(0,200,120,.6)', pointRadius: 4 }, { data: pts.filter(x => x.y < p.acc), backgroundColor: 'rgba(240,74,74,.6)', pointRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: basePlugins(c => fD(c.raw.y)), scales: { x: { ticks: { font: { size: 10 }, color: '#4a5168' }, title: { display: true, text: 'Path #', font: { size: 10 }, color: '#4a5168' }, grid: { display: false } }, y: { ticks: { font: { size: 10 }, color: '#4a5168', callback: v => fD(v) }, grid: { color: gridColor } } } } });
+  }
+}
+
+function renderMC() {
+  const p = getP(); const nT = Math.round(effTrades(p) * 52);
+  const d = runMC(nT, p); const data = d.finals;
+  const med = pctA(data, 50), p10 = pctA(data, 10), p90 = pctA(data, 90), prof = data.filter(v => v > 0).length;
+  g('mc-med').textContent = fD(med); g('mc-med').className = 'metric-val ' + (med >= 0 ? 'pos' : 'neg');
+  g('mc-p10').textContent = fD(p10); g('mc-p10').className = 'metric-val ' + (p10 >= 0 ? 'pos' : 'neg');
+  g('mc-p90').textContent = fD(p90); g('mc-p90').className = 'metric-val pos';
+  g('mc-prof').textContent = fP(prof / p.sims * 100);
+  const fmt = activeFmt.mc; setDesc('mc', DESC.mc[fmt]); killChart('c-mc'); setBoxH('c-mc', 270);
+  if (fmt === 'histogram' || fmt === 'bar') {
+    const h = histogram(data, fmt === 'histogram' ? 36 : 20); const zI = -h.min / h.width;
+    setLeg('mc', [{ col: '#00c878', label: 'Profitable' }, { col: '#f04a4a', label: 'Loss' }]);
+    mkChart('c-mc', { type: 'bar', data: { labels: h.labels.map(v => fD(v)), datasets: [{ data: h.counts, backgroundColor: h.labels.map((_, i) => i >= zI ? '#00c878' : '#f04a4a'), borderWidth: 0, barPercentage: 1, categoryPercentage: 1 }] }, options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: basePlugins(c => `${c.raw} paths`), scales: baseScales() } });
+  } else if (fmt === 'cdf') {
+    setLeg('mc', [{ col: '#4a8fff', label: 'Cumulative probability' }]);
+    const s = [...data].sort((a, b) => a - b);
+    mkChart('c-mc', { type: 'line', data: { labels: s.map(v => fD(v)), datasets: [{ data: s.map((_, i) => +((i + 1) / s.length * 100).toFixed(2)), borderColor: '#4a8fff', borderWidth: 2, pointRadius: 0, fill: false, tension: .1 }] }, options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: basePlugins(), scales: { x: { ticks: { maxRotation: 45, autoSkip: true, maxTicksLimit: 10, font: { size: 10 }, color: '#4a5168' }, grid: { display: false } }, y: { ticks: { font: { size: 10 }, color: '#4a5168', callback: v => v + '%' }, title: { display: true, text: 'Cumulative %', font: { size: 10 }, color: '#4a5168' }, grid: { color: gridColor } } } } });
+  } else if (fmt === 'hbar') {
+    const h = histogram(data, 16); const zI = -h.min / h.width;
+    setLeg('mc', [{ col: '#00c878', label: 'Profitable' }, { col: '#f04a4a', label: 'Loss' }]);
+    setBoxH('c-mc', Math.max(280, h.labels.length * 22 + 60));
+    mkChart('c-mc', { type: 'bar', data: { labels: h.labels.map(v => fD(v)), datasets: [{ data: h.counts, backgroundColor: h.labels.map((_, i) => i >= zI ? '#00c878' : '#f04a4a'), borderWidth: 0, barPercentage: .8 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, animation: false, plugins: basePlugins(c => `${c.raw} paths`), scales: { x: { ticks: { font: { size: 10 }, color: '#4a5168' }, title: { display: true, text: 'Paths', font: { size: 10 }, color: '#4a5168' }, grid: { display: false } }, y: { ticks: { font: { size: 10 }, color: '#4a5168' } } } } });
+  }
+}
+
+function renderDD() {
+  const p = getP(); const nT = Math.round(effTrades(p) * 52);
+  const d = runMC(nT, p); const data = d.maxDDs;
+  g('dd-med').textContent = fD(pctA(data, 50)); g('dd-p90').textContent = fD(pctA(data, 90));
+  g('dd-p95').textContent = fD(pctA(data, 95)); g('dd-max').textContent = fD(Math.max(...data));
+  const fmt = activeFmt.dd; setDesc('dd', DESC.dd[fmt]); killChart('c-dd'); setBoxH('c-dd', 270);
+  if (fmt === 'histogram' || fmt === 'bar') {
+    const h = histogram(data, fmt === 'histogram' ? 32 : 18);
+    setLeg('dd', [{ col: '#f04a4a', label: 'Drawdown magnitude' }]);
+    mkChart('c-dd', { type: 'bar', data: { labels: h.labels.map(v => fD(v)), datasets: [{ data: h.counts, backgroundColor: '#f04a4a', borderWidth: 0, barPercentage: 1, categoryPercentage: 1 }] }, options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: basePlugins(c => `${c.raw} paths`), scales: baseScales() } });
+  } else if (fmt === 'cdf') {
+    setLeg('dd', [{ col: '#f04a4a', label: 'P(max DD ≤ x)' }]);
+    const s = [...data].sort((a, b) => a - b);
+    mkChart('c-dd', { type: 'line', data: { labels: s.map(v => fD(v)), datasets: [{ data: s.map((_, i) => +((i + 1) / s.length * 100).toFixed(2)), borderColor: '#f04a4a', borderWidth: 2, pointRadius: 0, fill: false, tension: .1 }] }, options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: basePlugins(), scales: { x: { ticks: { maxRotation: 45, autoSkip: true, maxTicksLimit: 10, font: { size: 10 }, color: '#4a5168' }, grid: { display: false } }, y: { ticks: { font: { size: 10 }, color: '#4a5168', callback: v => v + '%' }, grid: { color: gridColor } } } } });
+  } else if (fmt === 'area') {
+    setLeg('dd', [{ col: '#f04a4a', op: .3, label: 'Frequency area' }]);
+    const h = histogram(data, 24);
+    mkChart('c-dd', { type: 'line', data: { labels: h.labels.map(v => fD(v)), datasets: [{ data: h.counts, borderColor: '#f04a4a', borderWidth: 1.5, pointRadius: 0, fill: true, backgroundColor: 'rgba(240,74,74,.15)', tension: .4 }] }, options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: basePlugins(), scales: baseScales() } });
+  }
+}
+
+function renderRecovery() {
+  const p = getP(); const dd = +g('rec-dd').value || 2000; const conf = +g('rec-conf').value / 100 || .75;
+  const exp = p.wr * p.aw - p.lr * p.al; const netPt = exp * p.rpt - p.fee;
+  const tEV = netPt > 0 ? Math.ceil(dd / netPt) : 9999; const etpw = effTrades(p);
+  g('rec-trades').textContent = tEV < 9999 ? tEV + ' trades' : 'N/A';
+  g('rec-time').textContent = tEV < 9999 ? (tEV / etpw < 4.5 ? Math.ceil(tEV / etpw) + 'w' : Math.ceil(tEV / etpw / 4.33) + 'mo') : '—';
+  g('rec-ruin').textContent = fD(-p.dll);
+  const RSIMS = 300, recT = []; let ruined = 0;
+  for (let s = 0; s < RSIMS; s++) { let bal = 0, done = false; for (let t = 0; t < 600 && !done; t++) { bal += drawTrade(p, p.acc); if (bal >= 0) { done = true; recT.push(t + 1); } else if (bal <= -p.dll) { done = true; ruined++; } } if (!done) recT.push(600); }
+  const recP = (RSIMS - ruined) / RSIMS;
+  g('rec-prob').textContent = fP(recP * 100); g('rec-prob').className = 'metric-val ' + (recP > .8 ? 'pos' : recP > .5 ? 'warn' : 'neg');
+  g('rec-med').textContent = recT.length ? Math.round(meanA(recT)) + ' trades' : '—';
+  g('rec-worst').textContent = recT.length ? pctA(recT, 90) + ' trades' : '—';
+  const fmt = activeFmt.rec; setDesc('rec', DESC.rec[fmt]); killChart('c-rec'); setBoxH('c-rec', 270);
+  if (recT.length > 2) {
+    const h = histogram(recT, 20);
+    if (fmt === 'bar' || fmt === 'area') {
+      setLeg('rec', [{ col: '#00c878', label: 'Paths recovered in N trades' }]);
+      mkChart('c-rec', { type: fmt === 'area' ? 'line' : 'bar', data: { labels: h.labels.map(v => Math.round(v) + 'T'), datasets: [{ data: h.counts, backgroundColor: fmt === 'bar' ? '#00c878' : 'rgba(0,200,120,.18)', borderColor: '#00c878', borderWidth: fmt === 'area' ? 1.5 : 0, fill: fmt === 'area', tension: .3, barPercentage: 1, categoryPercentage: 1 }] }, options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: basePlugins(), scales: baseScales() } });
+    } else if (fmt === 'line') {
+      setLeg('rec', [{ col: '#4a8fff', label: 'Recovery distribution' }]);
+      mkChart('c-rec', { type: 'line', data: { labels: h.labels.map(v => Math.round(v) + 'T'), datasets: [{ data: h.counts, borderColor: '#4a8fff', borderWidth: 2, pointRadius: 3, fill: false, tension: .3 }] }, options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: basePlugins(), scales: baseScales() } });
+    }
+  }
+}
+
+function renderStreaks() {
+  const p = getP(); const lp = p.lr; const ns = [2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const probs = ns.map(n => +(Math.pow(lp, n) * 100).toFixed(4));
+  const nT = Math.round(effTrades(p) * 52);
+  const s100 = Math.log(100) / Math.log(1 / lp), s260 = Math.log(nT || 260) / Math.log(1 / lp);
+  g('str-100').textContent = s100.toFixed(1) + ' losses'; g('str-260').textContent = s260.toFixed(1) + ' losses';
+  g('str-c100').textContent = fD(-Math.round(s100) * p.al * p.rpt); g('str-c260').textContent = fD(-Math.round(s260) * p.al * p.rpt);
+  g('streak-rows').innerHTML = ns.map((n, i) => `<div class="streak-row"><span style="color:#7c8496">${n} consecutive losses</span><span style="display:flex;gap:10px"><span style="font-weight:600;color:#e8eaf0">${probs[i].toFixed(3)}%</span><span style="color:#f04a4a">${fD(-n * p.al * p.rpt)}</span></span></div>`).join('');
+  const labels = ns.map(n => `${n} losses`);
+  const fmt = activeFmt.streaks; setDesc('streaks', DESC.streaks[fmt]); killChart('c-streaks'); setBoxH('c-streaks', 220);
+  const sCols = probs.map((_, i) => i < 3 ? '#f0a030' : i < 5 ? '#f04a4a' : '#ff2020');
+  if (fmt === 'bar' || fmt === 'area' || fmt === 'line') {
+    setLeg('streaks', [{ col: '#f0a030', label: 'Moderate' }, { col: '#f04a4a', label: 'High' }, { col: '#ff2020', label: 'Severe' }]);
+    const ds = [{ data: probs, borderColor: '#f04a4a', borderWidth: fmt !== 'bar' ? 2 : 0, backgroundColor: fmt === 'bar' ? sCols : fmt === 'area' ? 'rgba(240,74,74,.15)' : 'transparent', pointRadius: fmt === 'line' ? 4 : 0, pointBackgroundColor: sCols, fill: fmt === 'area', tension: .2, barPercentage: .65 }];
+    mkChart('c-streaks', { type: fmt === 'bar' ? 'bar' : 'line', data: { labels, datasets: ds }, options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${typeof c.raw === 'number' ? c.raw.toFixed(4) : c.raw}%` } } }, scales: { x: { ticks: { font: { size: 11 }, color: '#4a5168' }, grid: { display: false } }, y: { ticks: { font: { size: 10 }, color: '#4a5168', callback: v => v + '%' }, title: { display: true, text: 'Probability (%)', font: { size: 10 }, color: '#4a5168' }, grid: { color: gridColor } } } } });
+  } else if (fmt === 'hbar') {
+    setBoxH('c-streaks', Math.max(220, ns.length * 28 + 60));
+    setLeg('streaks', [{ col: '#f04a4a', label: 'Streak probability' }]);
+    mkChart('c-streaks', { type: 'bar', data: { labels, datasets: [{ data: probs, backgroundColor: sCols, borderWidth: 0, barPercentage: .65 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.raw.toFixed(4) + '%' } } }, scales: { x: { ticks: { font: { size: 10 }, color: '#4a5168', callback: v => v + '%' }, title: { display: true, text: 'Probability (%)', font: { size: 10 }, color: '#4a5168' }, grid: { display: false } }, y: { ticks: { font: { size: 11 }, color: '#4a5168' } } } } });
+  } else if (fmt === 'scatter') {
+    setLeg('streaks', [{ col: '#f04a4a', label: 'Each dot = one streak length' }]);
+    mkChart('c-streaks', { type: 'scatter', data: { datasets: [{ data: ns.map((n, i) => ({ x: n, y: probs[i] })), backgroundColor: 'rgba(240,74,74,.7)', pointRadius: 7 }] }, options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${c.raw.x} losses: ${c.raw.y.toFixed(4)}%` } } }, scales: { x: { ticks: { font: { size: 11 }, color: '#4a5168', stepSize: 1 }, title: { display: true, text: 'Consecutive losses', font: { size: 10 }, color: '#4a5168' }, grid: { display: false } }, y: { ticks: { font: { size: 10 }, color: '#4a5168', callback: v => v + '%' }, grid: { color: gridColor } } } } });
+  }
+}
+
+function renderFunded() {
+  const p = getP();
+  if (!p.fa) { g('funded-off').style.display = ''; g('funded-on').style.display = 'none'; return; }
+  g('funded-off').style.display = 'none'; g('funded-on').style.display = '';
+  const res = runFunded(p);
+  g('fa-passp').textContent = fP(res.passed / res.total * 100); g('fa-passp').className = 'metric-val ' + (res.passed / res.total > .6 ? 'pos' : res.passed / res.total > .3 ? 'warn' : 'neg');
+  g('fa-avgpass').textContent = res.tradesToPass.length ? Math.round(meanA(res.tradesToPass)) + ' trades' : '—';
+  g('fa-breach').textContent = fP(res.breached / res.total * 100);
+  g('fa-consfail').textContent = fP(res.consFail / res.total * 100);
+  const exp = p.wr * p.aw - p.lr * p.al; const netPt = exp * p.rpt - p.fee;
+  const checks = [
+    { label: 'Max daily loss vs DLL', ok: p.mtd * p.al * p.rpt < p.fa_dll, val: fD(p.mtd * p.al * p.rpt) + ' vs ' + fD(p.fa_dll) },
+    { label: 'Risk % sustainable', ok: (p.rpt / p.acc) * 100 < 2, val: ((p.rpt / p.acc) * 100).toFixed(2) + '%' },
+    { label: 'Profit target reachable', ok: netPt * p.fa_days * p.tpw / 5 > p.fa_pt * .1, val: '~' + fD(netPt * p.fa_days * p.tpw / 5) + ' in ' + p.fa_days + 'd' },
+    { label: 'Overall DD buffer', ok: p.fa_odd > p.mtd * p.al * p.rpt * 3, val: fD(p.fa_odd) + ' vs ' + fD(p.mtd * p.al * p.rpt * 3) }
+  ];
+  g('fa-checks').innerHTML = checks.map(c => `<div class="health-row"><div class="health-left"><span class="health-icon ${c.ok ? 'ok' : 'bad'}">${c.ok ? '✓' : '✗'}</span>${c.label}</div><span class="health-val">${c.val}</span></div>`).join('');
+  const cats = ['Passed', 'Breached DD', 'Consistency fail', 'No result'];
+  const vals = [res.passed, res.breached, res.consFail, res.total - res.passed - res.breached - res.consFail];
+  const cols = ['#00c878', '#f04a4a', '#f0a030', '#4a5168'];
+  const fmt = activeFmt.fa; setDesc('fa', DESC.fa[fmt]); killChart('c-fa'); setBoxH('c-fa', 210);
+  if (fmt === 'bar') {
+    setLeg('fa', cats.map((l, i) => ({ col: cols[i], label: l })));
+    mkChart('c-fa', { type: 'bar', data: { labels: cats, datasets: [{ data: vals, backgroundColor: cols, borderWidth: 0, barPercentage: .6 }] }, options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${c.raw} paths (${(c.raw / res.total * 100).toFixed(1)}%)` } } }, scales: { x: { ticks: { font: { size: 11 }, color: '#4a5168' }, grid: { display: false } }, y: { ticks: { font: { size: 10 }, color: '#4a5168' }, title: { display: true, text: 'Paths', font: { size: 10 }, color: '#4a5168' }, grid: { color: gridColor } } } } });
+  } else if (fmt === 'hbar') {
+    setBoxH('c-fa', Math.max(200, cats.length * 36 + 60));
+    setLeg('fa', cats.map((l, i) => ({ col: cols[i], label: l })));
+    mkChart('c-fa', { type: 'bar', data: { labels: cats, datasets: [{ data: vals, backgroundColor: cols, borderWidth: 0, barPercentage: .6 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { font: { size: 10 }, color: '#4a5168' }, grid: { display: false } }, y: { ticks: { font: { size: 11 }, color: '#4a5168' } } } } });
+  } else if (fmt === 'doughnut' || fmt === 'pie') {
+    setLeg('fa', cats.map((l, i) => ({ col: cols[i], label: `${l} (${vals[i]})` })));
+    mkChart('c-fa', { type: fmt, data: { labels: cats, datasets: [{ data: vals, backgroundColor: cols, borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, animation: false, cutout: fmt === 'doughnut' ? '55%' : 0, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${c.label}: ${c.raw} (${(c.raw / res.total * 100).toFixed(1)}%)` } } } } });
+  }
+}
+
+function renderOverview() {
+  const p = getP();
+  const exp = p.wr * p.aw - p.lr * p.al, netPt = exp * p.rpt - p.fee;
+  const etpw = effTrades(p), monthly = netPt * etpw * 4.33, annual = netPt * etpw * 52;
+  const annPct = annual / p.acc * 100, beWR = p.al / (p.aw + p.al) * 100, rpct = (p.rpt / p.acc) * 100;
+  const sv = (id, v, cls, fmt2) => { const e = g(id); e.textContent = fmt2 ? fmt2(v) : fD(v); e.className = 'metric-val ' + cls; };
+  sv('m-exp',   exp,     exp > 0 ? 'pos' : exp < 0 ? 'neg' : 'warn', fR);
+  sv('m-netpt', netPt,   netPt > 0 ? 'pos' : netPt < 0 ? 'neg' : 'warn');
+  sv('m-mo',    monthly, monthly > 0 ? 'pos' : monthly < 0 ? 'neg' : 'warn');
+  sv('m-an',    annual,  annual > 0 ? 'pos' : annual < 0 ? 'neg' : 'warn');
+  g('m-anpct').textContent = annPct.toFixed(1) + '%'; g('m-anpct').className = 'metric-val ' + (annPct > 0 ? 'pos' : 'neg');
+  g('m-bewr').textContent = beWR.toFixed(1) + '%';
+  g('m-etpw').textContent = etpw.toFixed(1); g('m-etpw').className = 'metric-val ' + (etpw < p.tpw ? 'warn' : 'info');
+  g('m-rpct').textContent = rpct.toFixed(2) + '%'; g('m-rpct').className = 'metric-val ' + (rpct > 2 ? 'neg' : rpct > 1 ? 'warn' : 'pos');
+  const ei = [
+    { l: 'Positive expectancy',      ok: exp > 0,        v: fR(exp) },
+    { l: 'Win rate above breakeven', ok: p.wr * 100 > beWR, v: fP(p.wr * 100) + ' vs ' + beWR.toFixed(1) + '% min' },
+    { l: 'Net per trade positive',   ok: netPt > 0,      v: fD(netPt) },
+    { l: 'Risk ≤2% of account',      ok: rpct <= 2,      v: rpct.toFixed(2) + '%' },
+    { l: 'R:R ratio ≥2:1',           ok: p.aw / p.al >= 2, v: (p.aw / p.al).toFixed(1) + ':1' },
+    { l: 'Eff. trade freq adequate', ok: etpw >= 3,      v: etpw.toFixed(1) + '/week' },
+    { l: 'DLL buffer >30%',          ok: p.dll - p.mtd * p.al * p.rpt > p.dll * .3, v: fD(p.dll - p.mtd * p.al * p.rpt) + ' buffer' }
+  ];
+  g('edge-rows').innerHTML = ei.map(e => `<div class="health-row"><div class="health-left"><span class="health-icon ${e.ok ? 'ok' : 'bad'}">${e.ok ? '✓' : '✗'}</span>${e.l}</div><span class="health-val">${e.v}</span></div>`).join('');
+  if (p.he) {
+    const eeI = p.eex * p.wr * (p.aw * .5 - p.aw) * p.rpt, smvI = -(p.smv * p.lr * p.al * .5 * p.rpt), revI = -(p.rev * p.lr * p.al * p.rpt), ovsI = p.ovs * exp * p.rpt, total = eeI + smvI + revI + ovsI;
+    g('he-impact').innerHTML = `<div style="font-size:11px;color:#7c8496;margin-bottom:8px">Estimated cost per trade from each error type:</div>` +
+      [['Early exits', eeI], ['Stop moves', smvI], ['Revenge trades', revI], ['Oversizing', ovsI]].map(([l, v]) =>
+        `<div class="he-row"><span style="color:#7c8496">${l}</span><span style="color:${v < 0 ? '#f04a4a' : '#00c878'};font-weight:600">${fD(v)}/trade</span></div>`
+      ).join('') +
+      `<div style="display:flex;justify-content:space-between;font-size:11px;padding:6px 0;font-weight:600;border-top:1px solid rgba(255,255,255,0.08);margin-top:2px"><span style="color:#e8eaf0">Net error cost/trade</span><span style="color:${total < 0 ? '#f04a4a' : '#00c878'}">${fD(total)}</span></div>`;
+  } else {
+    g('he-impact').innerHTML = '<div style="font-size:11px;color:#4a5168">Enable human error model in the left panel to see impact analysis.</div>';
+  }
+}
+
+/* ── tab routing ─────────────────────────────── */
+function renderTabContent(key) {
+  if (key === 'equity')   renderEquity();
+  else if (key === 'mc')  renderMC();
+  else if (key === 'drawdown' || key === 'dd')  renderDD();
+  else if (key === 'recovery' || key === 'rec') renderRecovery();
+  else if (key === 'streaks') renderStreaks();
+  else if (key === 'funded' || key === 'fa')    renderFunded();
+}
+
+function showTab(id) {
+  currentTab = id;
+  ['overview', 'equity', 'mc', 'drawdown', 'recovery', 'streaks', 'funded'].forEach(t => {
+    g('tab-' + t).style.display = t === id ? '' : 'none';
+  });
+  document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.toggle('active', btn.getAttribute('data-tab') === id));
+  const fmtKey = id === 'drawdown' ? 'dd' : id === 'recovery' ? 'rec' : id === 'funded' ? 'fa' : id;
+  if (FMT[fmtKey]) buildFmtBar(fmtKey);
+  if (id === 'overview') renderOverview(); else renderTabContent(id);
+}
+
+/* ── main sync ───────────────────────────────── */
+function sync() {
+  const p = getP();
+  g('v-wr').textContent = fP(p.wr * 100);
+  g('v-lr').textContent = fP(p.lr * 100);
+  g('be-disp').textContent = 'Breakeven rate: ' + Math.max(0, 100 - p.wr * 100 - p.lr * 100).toFixed(1) + '%';
+  g('v-aw').textContent = p.aw.toFixed(1) + 'R'; g('v-al').textContent = p.al.toFixed(1) + 'R';
+  g('v-rpt').textContent = '$' + p.rpt; g('v-acc').textContent = '$' + p.acc.toLocaleString();
+  g('v-dll').textContent = '$' + p.dll.toLocaleString(); g('v-fee').textContent = '$' + p.fee;
+  g('v-tpw').textContent = p.tpw; g('v-mtd').textContent = p.mtd;
+  g('v-sims').textContent = p.sims; g('v-ecn').textContent = p.ecn;
+  g('v-riskpct').textContent = fP(p.riskpct * 100);
+  g('v-nofvg').textContent = (p.nofvg * 100).toFixed(0) + '%'; g('v-chop').textContent = (p.chop * 100).toFixed(0) + '%';
+  g('v-eex').textContent = (p.eex * 100).toFixed(0) + '%'; g('v-smv').textContent = (p.smv * 100).toFixed(0) + '%';
+  g('v-rev').textContent = (p.rev * 100).toFixed(0) + '%'; g('v-ovs').textContent = (p.ovs * 100).toFixed(0) + '%';
+  g('comp-sl').style.display = p.comp ? '' : 'none';
+  g('sff-sl').style.display  = p.sff  ? '' : 'none';
+  g('he-sl').style.display   = p.he   ? '' : 'none';
+  g('fa-rules').style.display = p.fa  ? '' : 'none';
+  if (currentTab === 'overview') renderOverview();
+  else {
+    const fmtKey = currentTab === 'drawdown' ? 'dd' : currentTab === 'recovery' ? 'rec' : currentTab === 'funded' ? 'fa' : currentTab;
+    if (FMT[fmtKey]) buildFmtBar(fmtKey);
+    renderTabContent(currentTab);
+  }
+}
+
+/* ── persist ─────────────────────────────────── */
+function getStateObj() {
+  return {
+    wr: +g('s-wr').value, lr: +g('s-lr').value, aw: +g('s-aw').value, al: +g('s-al').value,
+    rpt: +g('s-rpt').value, acc: +g('s-acc').value, dll: +g('s-dll').value, fee: +g('s-fee').value,
+    tpw: +g('s-tpw').value, mtd: +g('s-mtd').value, sims: +g('s-sims').value, ecn: +g('s-ecn').value,
+    riskpct: +g('s-riskpct').value, nofvg: +g('s-nofvg').value, chop: +g('s-chop').value,
+    eex: +g('s-eex').value, smv: +g('s-smv').value, rev: +g('s-rev').value, ovs: +g('s-ovs').value,
+    comp: g('t-comp').checked, sff: g('t-sff').checked, he: g('t-he').checked, fa: g('t-fa').checked,
+    fa_odd: +g('fa-odd').value, fa_dll: +g('fa-dll').value, fa_pt: +g('fa-pt').value,
+    fa_cons: +g('fa-cons').value, fa_days: +g('fa-days').value
+  };
+}
+function applyState(s) {
+  const sl = (id, v) => { if (g(id)) g(id).value = v; };
+  const ck = (id, v) => { if (g(id)) g(id).checked = v; };
+  sl('s-wr', s.wr); sl('s-lr', s.lr); sl('s-aw', s.aw); sl('s-al', s.al);
+  sl('s-rpt', s.rpt); sl('s-acc', s.acc); sl('s-dll', s.dll); sl('s-fee', s.fee || 10);
+  sl('s-tpw', s.tpw); sl('s-mtd', s.mtd); sl('s-sims', s.sims || 400); sl('s-ecn', s.ecn || 20);
+  sl('s-riskpct', s.riskpct || 0.7); sl('s-nofvg', s.nofvg || 30); sl('s-chop', s.chop || 20);
+  sl('s-eex', s.eex || 15); sl('s-smv', s.smv || 10); sl('s-rev', s.rev || 8); sl('s-ovs', s.ovs || 5);
+  ck('t-comp', !!s.comp); ck('t-sff', !!s.sff); ck('t-he', !!s.he); ck('t-fa', !!s.fa);
+  if (g('fa-odd')) g('fa-odd').value = s.fa_odd || 3000;
+  if (g('fa-dll')) g('fa-dll').value = s.fa_dll || 2000;
+  if (g('fa-pt'))  g('fa-pt').value  = s.fa_pt  || 3000;
+  if (g('fa-cons')) g('fa-cons').value = s.fa_cons || 40;
+  if (g('fa-days')) g('fa-days').value = s.fa_days || 5;
+}
+function saveState() {
+  try {
+    localStorage.setItem('mnq-sim-v3', JSON.stringify(getStateObj()));
+    g('save-status').textContent = 'Saved ' + new Date().toLocaleTimeString();
+    setTimeout(() => g('save-status').textContent = '', 3000);
+  } catch (e) { g('save-status').textContent = 'Save failed'; }
+}
+function loadState() {
+  try {
+    const raw = localStorage.getItem('mnq-sim-v3');
+    if (raw) { applyState(JSON.parse(raw)); sync(); g('save-status').textContent = 'Loaded'; setTimeout(() => g('save-status').textContent = '', 3000); }
+    else g('save-status').textContent = 'No saved state found';
+  } catch (e) { g('save-status').textContent = 'No saved state found'; }
+}
+function resetDefaults() {
+  applyState({ wr: 41.7, lr: 33.3, aw: 4.5, al: 1.0, rpt: 350, acc: 50000, dll: 2000, fee: 10, tpw: 5, mtd: 2, sims: 400, ecn: 20, riskpct: 0.7, nofvg: 30, chop: 20, eex: 15, smv: 10, rev: 8, ovs: 5, comp: false, sff: false, he: false, fa: false, fa_odd: 3000, fa_dll: 2000, fa_pt: 3000, fa_cons: 40, fa_days: 5 });
+  sync();
+}
+
+/* ── init ────────────────────────────────────── */
+try { const raw = localStorage.getItem('mnq-sim-v3'); if (raw) applyState(JSON.parse(raw)); } catch (e) {}
+renderOverview();
+</script>
+</body>
+</html>
